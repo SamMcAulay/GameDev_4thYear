@@ -1,0 +1,5 @@
+# Blender backup/autosave files
+*.blend1
+*.blend2
+*.blend@
+*.autosave
