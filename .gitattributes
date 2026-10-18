@@ -1,0 +1,5 @@
+# Never touch line endings in binary assets
+*.blend binary
+*.fbx binary
+*.png binary
+*.jpg binary
