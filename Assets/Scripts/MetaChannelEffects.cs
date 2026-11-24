@@ -4,14 +4,16 @@ using UnityEngine;
 //   events  OnFootstep (Walk/Run), OnLand (JumpLand) -> dust puff
 //           OnWave (Wave), OnWipe (Clean)            -> sparkles + chime, soap burst + squeak
 //   curve   BubbleRate (Clean)                       -> continuous soap-bubble emission
-// The audio for footsteps/landing is played by the Starter Assets ThirdPersonController,
-// which receives the same events.
+// In the playground the Starter Assets ThirdPersonController plays footstep/landing audio from the
+// same events; the showcase has no controller, so it assigns footstepClips/landClip here instead.
 [RequireComponent(typeof(Animator))]
 public class MetaChannelEffects : MonoBehaviour
 {
     static readonly int BubbleRate = Animator.StringToHash("BubbleRate");
 
     public ParticleSystem dust, bubbles, sparkles;
+    public AudioClip[] footstepClips;
+    public AudioClip landClip;
 
     Animator animator;
     AudioSource audioSource;
@@ -45,11 +47,14 @@ public class MetaChannelEffects : MonoBehaviour
         if (!Dominant(e)) return;
         var foot = leftFoot.position.y < rightFoot.position.y ? leftFoot : rightFoot;
         Burst(dust, foot.position, 10);
+        if (footstepClips != null && footstepClips.Length > 0) audioSource.PlayOneShot(footstepClips[Random.Range(0, footstepClips.Length)], 0.5f);
     }
 
     void OnLand(AnimationEvent e)
     {
-        if (Dominant(e)) Burst(dust, transform.position, 40);
+        if (!Dominant(e)) return;
+        Burst(dust, transform.position, 40);
+        if (landClip != null) audioSource.PlayOneShot(landClip, 0.6f);
     }
 
     void OnWave(AnimationEvent e)

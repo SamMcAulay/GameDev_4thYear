@@ -7,8 +7,10 @@ using UnityEngine;
 
 // Rebuilds the whole animation demo from source assets (menu: MrDirty > Build Animation Demo):
 //   1. layers  2. meta channels on the Blender clips  3. animator controller + avatar mask
-//   4. scene: Starter Assets Playground with MrDirty swapped into the PlayerArmature rig,
-//      ragdoll, particle effects and demo scripts.
+//   4. AnimationShowcase scene: studio stage + viewer panel for driving every animation by hand
+//   5. AnimationDemo scene: Starter Assets Playground with MrDirty swapped into the PlayerArmature
+//      rig, so he can be played as a third-person character
+// Both get the same ragdoll, particle effects and meta-channel scripts.
 public static class DemoBuilder
 {
     const string ModelPath = "Assets/Characters/MrDirty/MrDirty_Rigged.fbx";
@@ -17,6 +19,8 @@ public static class DemoBuilder
     const string Playground = "Assets/Starter Assets/Sample/ThirdPersonController/Playground.unity";
     const string OutDir = "Assets/Animation/";
     const string ScenePath = "Assets/Scenes/AnimationDemo.unity";
+    const string ShowcasePath = "Assets/Scenes/AnimationShowcase.unity";
+    const string StarterSfx = "Assets/Starter Assets/Runtime/ThirdPersonController/Character/Sfx/";
     const int PlayerLayer = 8, RagdollLayer = 9;
     const float WalkSpeed = 2f, SprintSpeed = 5.335f; // ThirdPersonController MoveSpeed / SprintSpeed
 
@@ -27,8 +31,15 @@ public static class DemoBuilder
         SetupLayers();
         AddMetaChannels();
         var controller = BuildController();
+        BuildShowcaseScene(controller);
         BuildScene(controller);
-        Debug.Log("MrDirty animation demo built: " + ScenePath);
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(ShowcasePath, true),
+            new EditorBuildSettingsScene(ScenePath, true)
+        };
+        EditorSceneManager.OpenScene(ShowcasePath);
+        Debug.Log("MrDirty animation demo built: " + ShowcasePath + ", " + ScenePath);
     }
 
     static void SetupLayers()
@@ -211,22 +222,92 @@ public static class DemoBuilder
         cc.height = 1.85f;
         cc.center = new Vector3(0f, 0.95f, 0f);
 
-        BuildRagdoll(animator);
-
-        var fx = new GameObject("MetaChannelFX").transform;
-        var effects = player.AddComponent<MetaChannelEffects>();
-        effects.dust = Particles("Dust", fx, new Color(0.55f, 0.47f, 0.38f, 0.8f), 0.8f, 1.2f, 0.25f, -0.05f);
-        effects.bubbles = Particles("SoapBubbles", fx, new Color(0.75f, 0.9f, 1f, 0.7f), 1.6f, 0.4f, 0.08f, -0.08f);
-        effects.sparkles = Particles("Sparkles", fx, new Color(1f, 0.9f, 0.3f, 1f), 0.6f, 2.5f, 0.06f, 0.2f);
-
+        AddEffectsAndRagdoll(player, animator);
         var gestures = player.AddComponent<GestureController>();
-        var ragdoll = player.AddComponent<RagdollController>();
-        ragdoll.disableWhileRagdoll = new[] { (Behaviour)player.GetComponent("ThirdPersonController"), gestures };
-        ragdoll.spongeMaterial = SpongeMaterial();
+        player.GetComponent<RagdollController>().disableWhileRagdoll =
+            new[] { (Behaviour)player.GetComponent("ThirdPersonController"), gestures };
         player.AddComponent<DemoHUD>();
 
         EditorSceneManager.SaveScene(scene);
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+    }
+
+    // Studio stage with a front-facing orbit camera; AnimationShowcase drives the Animator directly.
+    static void BuildShowcaseScene(AnimatorController controller)
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        RenderSettings.skybox = null;
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.42f, 0.45f, 0.52f);
+        RenderSettings.ambientEquatorColor = new Color(0.25f, 0.26f, 0.29f);
+        RenderSettings.ambientGroundColor = new Color(0.1f, 0.1f, 0.11f);
+
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.name = "Floor";
+        floor.transform.localScale = new Vector3(10f, 1f, 10f);
+        floor.GetComponent<Renderer>().sharedMaterial = LitMaterial("Floor", new Color(0.13f, 0.14f, 0.16f), 0.2f);
+        var stage = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        stage.name = "Stage";
+        stage.transform.localScale = new Vector3(4f, 0.01f, 4f); // 4 m disc, top at y = 0.01
+        stage.GetComponent<Renderer>().sharedMaterial = LitMaterial("Stage", new Color(0.32f, 0.34f, 0.38f), 0.45f);
+
+        var character = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath));
+        PrefabUtility.UnpackPrefabInstance(character, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+        character.name = "MrDirty";
+        character.transform.position = new Vector3(0f, 0.01f, 0f); // faces +Z, towards the camera
+        var animator = character.GetComponent<Animator>();
+        if (animator == null) animator = character.AddComponent<Animator>();
+        animator.avatar = AssetDatabase.LoadAllAssetsAtPath(ModelPath).OfType<Avatar>().First();
+        animator.runtimeAnimatorController = controller;
+        animator.applyRootMotion = false;
+
+        var effects = AddEffectsAndRagdoll(character, animator);
+        effects.footstepClips = Enumerable.Range(1, 10)
+            .Select(i => AssetDatabase.LoadAssetAtPath<AudioClip>($"{StarterSfx}Player_Footstep_{i:00}.wav")).ToArray();
+        effects.landClip = AssetDatabase.LoadAssetAtPath<AudioClip>(StarterSfx + "Player_Land.wav");
+        character.GetComponent<RagdollController>().throwOnClick = false; // the viewer aims with the cursor
+        character.AddComponent<AnimationShowcase>();
+
+        var cam = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener), typeof(OrbitCamera));
+        cam.tag = "MainCamera";
+        var camera = cam.GetComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.09f, 0.1f, 0.12f);
+        camera.fieldOfView = 35f;
+        cam.GetComponent<OrbitCamera>().target = animator.GetBoneTransform(HumanBodyBones.Hips); // follows him into a ragdoll fall
+        cam.transform.position = new Vector3(-0.3f, 1.4f, 3.4f);
+        cam.transform.LookAt(new Vector3(-0.3f, 1f, 0f));
+
+        // Three-point lighting: warm key from front-right, cool fill from front-left, rim from behind.
+        Light("Key Light", new Vector3(35f, 210f, 0f), new Color(1f, 0.95f, 0.88f), 1.3f, LightShadows.Soft);
+        Light("Fill Light", new Vector3(15f, 140f, 0f), new Color(0.7f, 0.8f, 1f), 0.35f, LightShadows.None);
+        Light("Rim Light", new Vector3(25f, 15f, 0f), new Color(1f, 0.85f, 0.6f), 0.9f, LightShadows.None);
+
+        EditorSceneManager.SaveScene(scene, ShowcasePath);
+    }
+
+    static void Light(string name, Vector3 euler, Color color, float intensity, LightShadows shadows)
+    {
+        var light = new GameObject(name, typeof(Light)).GetComponent<Light>();
+        light.type = LightType.Directional;
+        light.transform.rotation = Quaternion.Euler(euler);
+        light.color = color;
+        light.intensity = intensity;
+        light.shadows = shadows;
+    }
+
+    // Shared by both scenes: Unity ragdoll, meta-channel particle effects and the ragdoll controller.
+    static MetaChannelEffects AddEffectsAndRagdoll(GameObject character, Animator animator)
+    {
+        BuildRagdoll(animator);
+        var fx = new GameObject("MetaChannelFX").transform;
+        var effects = character.AddComponent<MetaChannelEffects>();
+        effects.dust = Particles("Dust", fx, new Color(0.55f, 0.47f, 0.38f, 0.8f), 0.8f, 1.2f, 0.25f, -0.05f);
+        effects.bubbles = Particles("SoapBubbles", fx, new Color(0.75f, 0.9f, 1f, 0.7f), 1.6f, 0.4f, 0.08f, -0.08f);
+        effects.sparkles = Particles("Sparkles", fx, new Color(1f, 0.9f, 0.3f, 1f), 0.6f, 2.5f, 0.06f, 0.2f);
+        var ragdoll = character.AddComponent<RagdollController>();
+        ragdoll.disableWhileRagdoll = new Behaviour[0];
+        ragdoll.spongeMaterial = LitMaterial("Sponge", new Color(1f, 0.85f, 0.2f), 0.3f);
+        return effects;
     }
 
     // Unity's own GameObject > 3D Object > Ragdoll... wizard (internal class), driven by code.
@@ -289,14 +370,18 @@ public static class DemoBuilder
         return ps;
     }
 
-    static Material SpongeMaterial()
+    static Material LitMaterial(string name, Color color, float smoothness)
     {
-        var path = OutDir + "Sponge.mat";
+        var path = OutDir + name + ".mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (material != null) return material;
-        material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-        material.SetColor("_BaseColor", new Color(1f, 0.85f, 0.2f));
-        AssetDatabase.CreateAsset(material, path);
+        if (material == null)
+        {
+            material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            AssetDatabase.CreateAsset(material, path);
+        }
+        material.SetColor("_BaseColor", color);
+        material.SetFloat("_Smoothness", smoothness);
+        EditorUtility.SetDirty(material);
         return material;
     }
 }

@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/AnimationShowcase.unity
+    guid: 486b805d398fb688f92ea469c96d7024
+  - enabled: 1
     path: Assets/Scenes/AnimationDemo.unity
-    guid: f1e6c3f6064493ca3bb228e084fb5c35
+    guid: b7493584e7bf84ff8bdf070d2d85d9ff
   m_configObjects: {}

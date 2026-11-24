@@ -22,10 +22,30 @@ MrDirty is a window cleaner. He walks and runs around the Starter Assets playgro
 | | |
 |---|---|
 | Unity | **6000.4.0f1**, Universal Render Pipeline |
-| Scene | `Assets/Scenes/AnimationDemo.unity` |
-| Rebuild | Menu **MrDirty → Build Animation Demo** regenerates the controller, avatar mask, meta channels and scene from the source assets (`Assets/Editor/DemoBuilder.cs`) |
+| Main scene | `Assets/Scenes/AnimationShowcase.unity`, the animation viewer |
+| Bonus scene | `Assets/Scenes/AnimationDemo.unity`, MrDirty as a playable third-person character in the Starter Assets playground |
+| Rebuild | Menu **MrDirty → Build Animation Demo** regenerates the controller, avatar mask, meta channels and both scenes from the source assets (`Assets/Editor/DemoBuilder.cs`) |
 
-Open the project, open the scene and press Play.
+### Animation viewer (`AnimationShowcase`)
+
+A front-facing studio stage with three-point lighting, in the style of old animation test tools. Every animation, blend-tree parameter and the ragdoll can be driven from a small panel or the keyboard.
+
+![Animation viewer](Docs/screenshots/16_showcase_viewer.png)
+
+| Input | Action |
+|---|---|
+| 1 / 2 / 3, ↑ / ↓, slider | Locomotion blend tree: Idle / Walk / Run, or any `Speed` in between |
+| Space | Jump (JumpStart → InAir → JumpLand) |
+| G | Toggle airborne (holds the InAir state) |
+| E | Wave (Blender clip) |
+| F | Hold the gesture layer (starts on Clean, Blender clip) |
+| ← / →, slider | Gesture blend tree: morph between Wave and Clean |
+| K, or click the character | Ragdoll: knock down, or throw a sponge at the clicked point |
+| R | Reset to the centre of the stage |
+| P / . / slider, - / = | Pause / step one frame / playback speed |
+| Right-drag, scroll, V | Orbit, zoom, reset camera |
+
+### Playground (`AnimationDemo`)
 
 | Input | Action |
 |---|---|
@@ -184,8 +204,10 @@ The ragdoll was built with **Unity's ragdoll builder** (the *GameObject → 3D O
 | `Assets/Scripts/GestureController.cs` | E/F input → `Gesturing` and a smoothly moving `GestureBlend` |
 | `Assets/Scripts/MetaChannelEffects.cs` | Receives the animation events and the `BubbleRate` curve and plays particles and sound. The squeak and chime are synthesised in code |
 | `Assets/Scripts/RagdollController.cs` | Sponge throwing, the animation ↔ physics switch, impulse at the hit bone, and recovery |
-| `Assets/Scripts/DemoHUD.cs` | On-screen controls and crosshair |
-| `Assets/Editor/DemoBuilder.cs` | Builds the meta channels, animator controller, avatar mask, ragdoll, particle systems and scene |
+| `Assets/Scripts/AnimationShowcase.cs` | Viewer: buttons, sliders and keys that drive every state, both blend trees, playback and the ragdoll |
+| `Assets/Scripts/OrbitCamera.cs` | Viewer turntable camera. It follows the hips, so it tracks a ragdoll fall |
+| `Assets/Scripts/DemoHUD.cs` | Playground on-screen controls and crosshair |
+| `Assets/Editor/DemoBuilder.cs` | Builds the meta channels, animator controller, avatar mask, ragdoll, particle systems and both scenes |
 
 Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `StarterAssetsInputs` and Cinemachine camera. MrDirty's mesh and rig replace the mannequin inside the `PlayerArmature` rig.
 
@@ -195,9 +217,9 @@ Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `St
 
 | Clip | Shows |
 |---|---|
-| _video 1_ | Idle → walk → run → jump: the locomotion blend tree and footstep dust and sound |
-| _video 2_ | F to clean while standing and walking: the gestures layer, `BubbleRate` bubbles and squeaks. Then E while cleaning: the blend tree morphs Clean into Wave |
-| _video 3_ | Throwing sponges: hits on head, torso and legs, the ragdoll fall, R to get up |
+| _video 1_ | Viewer: drag the Speed slider Idle → Walk → Run (blend tree), then jump, with footstep dust and sound |
+| _video 2_ | Viewer: F to clean while walking (two layers), `BubbleRate` bubbles and squeaks. Drag the gesture slider to morph Clean into Wave |
+| _video 3_ | Viewer or playground: click to throw sponges at the head, torso and legs, the ragdoll fall, R to get up |
 
 ## Problems solved
 

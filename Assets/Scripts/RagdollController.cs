@@ -7,6 +7,7 @@ using UnityEngine.InputSystem;
 public class RagdollController : MonoBehaviour
 {
     public Behaviour[] disableWhileRagdoll; // movement/gesture scripts that would fight the physics
+    public bool throwOnClick = true;        // off in the showcase, which aims with the mouse cursor itself
     public Material spongeMaterial;
     public float throwSpeed = 20f;
     public float hitImpulse = 35f;
@@ -15,7 +16,7 @@ public class RagdollController : MonoBehaviour
     public bool IsRagdoll { get; private set; }
 
     Animator animator;
-    CharacterController controller;
+    CharacterController controller; // optional: only the playground character walks
     Rigidbody[] bodies;
     Transform hips;
     int ragdollMask;
@@ -27,23 +28,29 @@ public class RagdollController : MonoBehaviour
         bodies = GetComponentsInChildren<Rigidbody>();
         hips = animator.GetBoneTransform(HumanBodyBones.Hips);
         ragdollMask = LayerMask.GetMask("Ragdoll");
-        foreach (var body in bodies)
-            Physics.IgnoreCollision(controller, body.GetComponent<Collider>());
+        if (controller != null)
+            foreach (var body in bodies)
+                Physics.IgnoreCollision(controller, body.GetComponent<Collider>());
         SetRagdoll(false);
     }
 
     void Update()
     {
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) ThrowSponge();
+        if (throwOnClick && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            var cam = Camera.main.transform;
+            ThrowSponge(new Ray(cam.position, cam.forward)); // crosshair at the screen centre
+        }
         if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame && IsRagdoll) Recover();
     }
 
-    void ThrowSponge()
+    public void ThrowSponge(Ray aim)
     {
-        var cam = Camera.main.transform;
-        var start = cam.position + cam.forward * 0.6f;
-        var direction = cam.forward;
-        if (Physics.SphereCast(cam.position, aimAssistRadius, cam.forward, out var hit, 50f, ragdollMask))
+        var start = aim.origin + aim.direction * 0.6f;
+        var direction = aim.direction;
+        if (Physics.Raycast(aim, out var hit, 50f, ragdollMask)) // direct hit on a bone
+            direction = (hit.point - start).normalized;
+        else if (Physics.SphereCast(aim.origin, aimAssistRadius, aim.direction, out hit, 50f, ragdollMask))
             direction = (hit.collider.bounds.center - start).normalized;
 
         var sponge = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -51,7 +58,7 @@ public class RagdollController : MonoBehaviour
         sponge.transform.position = start;
         sponge.transform.localScale = Vector3.one * 0.25f;
         sponge.GetComponent<Renderer>().sharedMaterial = spongeMaterial;
-        Physics.IgnoreCollision(sponge.GetComponent<Collider>(), controller);
+        if (controller != null) Physics.IgnoreCollision(sponge.GetComponent<Collider>(), controller);
         var body = sponge.AddComponent<Rigidbody>();
         body.mass = 1f;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -71,11 +78,11 @@ public class RagdollController : MonoBehaviour
         IsRagdoll = on;
         foreach (var body in bodies) body.isKinematic = !on;
         animator.enabled = !on;
-        controller.enabled = !on;
+        if (controller != null) controller.enabled = !on;
         foreach (var b in disableWhileRagdoll) b.enabled = !on;
     }
 
-    void Recover()
+    public void Recover()
     {
         // Put the root under the fallen hips (on the ground) so animation resumes where he lies.
         var p = hips.position;
