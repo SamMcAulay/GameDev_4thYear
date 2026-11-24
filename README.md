@@ -76,7 +76,7 @@ Hips
 └─ UpperLeg.R ─ LowerLeg.R ─ Foot.R ─ Toes.R
 ```
 
-The mesh is skinned to this armature. The deformation was checked in a T-pose and in the extreme poses of every clip (arms raised for Wave, reaching for Clean, the ragdoll fall). The shoulders, elbows and hips deform without tearing or collapsing.
+The mesh is skinned to this armature. The deformation was checked in a T-pose and in the extreme poses of every clip (arms raised for Wave, reaching for Clean, running, the ragdoll fall). One weighting problem was found and fixed: the jeans poked through the shirt when the legs swung (see [Problems solved](#problems-solved), item 2). The fix is scripted in `Blender/fix_waistband_weights.py`.
 
 ![MrDirty imported into Unity in T-pose](Docs/screenshots/00_unity_import_tpose.png)
 
@@ -225,15 +225,21 @@ Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `St
 
 1. **Animation baked into the bind pose.** The first FBX export left MrDirty in a frame of the Clean animation, with his arm raised. Humanoid retargeting measures every clip against the model's default pose, so this would have bent every retargeted animation. The cause is that Blender's FBX exporter, when baking animation, writes the last evaluated animation frame as the default pose.
 
-   **Fix:** export the model **without animation, in a T-pose**. The arms are posed horizontally at export only; the A-pose rest and the skin bind are unchanged. The clips go in a separate FBX that copies the avatar.
+   **Fix:** export the model **without animation, in a T-pose**. The arms are posed horizontally at export only; the A-pose rest and the skin bind are unchanged. The clips go in a separate FBX that copies the avatar. Both exports are scripted in `Blender/export_for_unity.py`.
 
    ![Before: arm baked in from the Clean action](Docs/screenshots/00_broken_bind_pose.png)
 
-2. **Blend tree thresholds.** Unity's *Automate Thresholds* had spread Idle, Walk and Run across 0, 0.5 and 1. At a walking speed of 2 m/s that played the run clip. Switching it off restores 0, 2 and 5.335.
+2. **Jeans clipping through the shirt.** MakeHuman's casual suit is one mesh, and the jeans continue up underneath the shirt. That hidden waistband was skinned to the thigh bones, while the shirt hem above it follows the pelvis, so it poked through whenever a leg swung forward.
 
-3. **Ragdoll builder in Unity 6.** The ragdoll wizard's code moved to the `UnityEditor.PhysicsModule` assembly and is no longer a `ScriptableWizard`, so the build script creates it by reflection as a plain object.
+   **Fix** (`Blender/fix_waistband_weights.py`): the suit's vertices are split into shirt and trousers by the texture colour at their UVs and by their thigh weighting. The trouser faces completely hidden under the shirt are deleted, which is the same idea as MakeHuman's own delete groups. The trouser vertices left along the hem copy the skin weights of the nearest shirt vertex, so both layers move together.
 
-4. **Ragdoll and character controller.** The ragdoll colliders sit inside the `CharacterController` capsule and would collide with it and with its ground check. They live on their own *Ragdoll* layer, and collisions with the capsule are ignored.
+3. **Palms facing forward and up.** Unity's Humanoid retargeting assumes the T-pose has the palms facing down. The first T-pose export only raised the arms, which left the palms facing up, so every retargeted clip carried a half-turn twist in the forearms. `Blender/export_for_unity.py` now finds each palm's normal from the hand mesh (the thinnest axis of the hand's vertices, signed towards the side the fingertips curl to) and rolls the arm until the palm faces down. It asserts the result.
+
+4. **Blend tree thresholds.** Unity's *Automate Thresholds* had spread Idle, Walk and Run across 0, 0.5 and 1. At a walking speed of 2 m/s that played the run clip. Switching it off restores 0, 2 and 5.335.
+
+5. **Ragdoll builder in Unity 6.** The ragdoll wizard's code moved to the `UnityEditor.PhysicsModule` assembly and is no longer a `ScriptableWizard`, so the build script creates it by reflection as a plain object.
+
+6. **Ragdoll and character controller.** The ragdoll colliders sit inside the `CharacterController` capsule and would collide with it and with its ground check. They live on their own *Ragdoll* layer, and collisions with the capsule are ignored.
 
 ## References
 
