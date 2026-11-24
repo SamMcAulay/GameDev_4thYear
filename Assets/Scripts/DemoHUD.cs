@@ -12,7 +12,7 @@ public class DemoHUD : MonoBehaviour
     {
         int size = Mathf.Max(12, Screen.height / 40); // readable in a small Game view and full screen
         var style = new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = FontStyle.Bold };
-        var box = new Rect(size, size, Screen.width, size * 4);
+        var box = new Rect(size, size, Screen.width - size * 2, size * 6);
         GUI.color = Color.black;
         GUI.Label(new Rect(box.x + 2, box.y + 2, box.width, box.height), Help, style);
         GUI.color = Color.white;

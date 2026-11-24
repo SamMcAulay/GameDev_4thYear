@@ -97,6 +97,7 @@ public static class DemoBuilder
         var sm = ac.layers[0].stateMachine;
         var locomotion = ac.CreateBlendTreeInController("Locomotion", out var locoTree, 0);
         locoTree.blendParameter = "Speed";
+        locoTree.useAutomaticThresholds = false; // thresholds are the controller's real speeds (m/s)
         locoTree.AddChild(Clip(StarterAnims + "Stand--Idle.anim.fbx", "Idle"), 0f);
         locoTree.AddChild(Clip(StarterAnims + "Locomotion--Walk_N.anim.fbx", "Walk_N"), WalkSpeed);
         locoTree.AddChild(Clip(StarterAnims + "Locomotion--Run_N.anim.fbx", "Run_N"), SprintSpeed);
@@ -110,6 +111,7 @@ public static class DemoBuilder
         var land = sm.AddState("JumpLand");
         land.motion = Clip(StarterAnims + "Jump--Jump.anim.fbx", "JumpLand");
         sm.defaultState = locomotion;
+        Layout(sm, ("Locomotion", 300, 120), ("JumpStart", 560, 20), ("InAir", 820, 120), ("JumpLand", 560, 220));
 
         Transition(locomotion, jumpStart, 0.1f, "Jump", true);
         Transition(locomotion, inAir, 0.2f, "FreeFall", true);
@@ -129,14 +131,29 @@ public static class DemoBuilder
         var none = gsm.AddState("No Gesture"); // empty state: the base layer shows through
         var gesture = ac.CreateBlendTreeInController("Gesture", out var gestureTree, 1);
         gestureTree.blendParameter = "GestureBlend";
+        gestureTree.useAutomaticThresholds = false;
         gestureTree.AddChild(Clip(AnimPath, "Wave"), 0f);
         gestureTree.AddChild(Clip(AnimPath, "Clean"), 1f);
         gsm.defaultState = none;
+        Layout(gsm, ("No Gesture", 300, 120), ("Gesture", 600, 120));
         Transition(none, gesture, 0.25f, "Gesturing", true);
         Transition(gesture, none, 0.3f, "Gesturing", false);
 
         AssetDatabase.SaveAssets();
         return ac;
+    }
+
+    // Tidy node positions so the graph reads left to right in the Animator window.
+    static void Layout(AnimatorStateMachine sm, params (string name, float x, float y)[] places)
+    {
+        var states = sm.states;
+        for (int i = 0; i < states.Length; i++)
+            foreach (var p in places)
+                if (states[i].state.name == p.name) states[i].position = new Vector3(p.x, p.y);
+        sm.states = states;
+        sm.entryPosition = new Vector3(40, 120);
+        sm.anyStatePosition = new Vector3(40, 20);
+        sm.exitPosition = new Vector3(40, 240);
     }
 
     static void Transition(AnimatorState from, AnimatorState to, float duration,

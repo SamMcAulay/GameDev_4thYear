@@ -1,0 +1,228 @@
+# MrDirty: Interactive Animation Demo
+
+An interactive Unity demo of the game-animation toolchain, from a generated character through Blender rigging and clip creation to a Unity state machine with blend trees, meta channels and an interactive ragdoll.
+
+MrDirty is a window cleaner. He walks and runs around the Starter Assets playground, waves, cleans with soap bubbles flying, and falls into a ragdoll when you throw a sponge at him.
+
+![MrDirty cleaning, with soap bubbles driven by an animation curve](Docs/screenshots/05_clean_bubbles.png)
+
+## Contents
+
+1. [Running the demo](#running-the-demo)
+2. [Deliverable 1: Character creation and rigging](#deliverable-1-character-creation-and-rigging)
+3. [Deliverable 2: Unity import, clips and retargeting](#deliverable-2-unity-import-clips-and-retargeting)
+4. [Deliverable 3: State machine, blend trees, meta channels and ragdoll](#deliverable-3-state-machine-blend-trees-meta-channels-and-ragdoll)
+5. [Scripts](#scripts)
+6. [Video clips](#video-clips)
+7. [Problems solved](#problems-solved)
+8. [References](#references)
+
+## Running the demo
+
+| | |
+|---|---|
+| Unity | **6000.4.0f1**, Universal Render Pipeline |
+| Scene | `Assets/Scenes/AnimationDemo.unity` |
+| Rebuild | Menu **MrDirty → Build Animation Demo** regenerates the controller, avatar mask, meta channels and scene from the source assets (`Assets/Editor/DemoBuilder.cs`) |
+
+Open the project, open the scene and press Play.
+
+| Input | Action |
+|---|---|
+| WASD / Mouse | Move / look (third-person camera) |
+| Shift | Run |
+| Space | Jump |
+| E | Wave (Blender clip) |
+| F | Toggle cleaning (Blender clip) |
+| Left click | Throw a sponge. A hit turns MrDirty into a ragdoll |
+| R | Get back up |
+
+## Deliverable 1: Character creation and rigging
+
+### Character creation
+
+MrDirty was generated in **MakeHuman** (character generator) with clothes: the casual suit (t-shirt and jeans), shoes, eyebrows, eyes and tongue. The original MakeHuman textures are in `textures/`. The generated model was brought into Blender (`MrDirty.fbx` → `MrDirty.blend`), where the imported materials were fixed: texture wiring, colour spaces, and alpha for the eyes and eyebrows. The model was rescaled to 1.8 m with transforms applied.
+
+### Rigging
+
+The character was rigged in Blender (`MrDirty.blend`, armature `MrDirty_Rig`) with a 22-bone, Unity-Humanoid-compatible skeleton in an A-pose:
+
+```
+Hips
+├─ Spine ─ Chest ─┬─ Neck ─ Head
+│                 ├─ Shoulder.L ─ UpperArm.L ─ LowerArm.L ─ Hand.L
+│                 └─ Shoulder.R ─ UpperArm.R ─ LowerArm.R ─ Hand.R
+├─ UpperLeg.L ─ LowerLeg.L ─ Foot.L ─ Toes.L
+└─ UpperLeg.R ─ LowerLeg.R ─ Foot.R ─ Toes.R
+```
+
+The mesh is skinned to this armature. The deformation was checked in a T-pose and in the extreme poses of every clip (arms raised for Wave, reaching for Clean, the ragdoll fall). The shoulders, elbows and hips deform without tearing or collapsing.
+
+![MrDirty imported into Unity in T-pose](Docs/screenshots/00_unity_import_tpose.png)
+
+## Deliverable 2: Unity import, clips and retargeting
+
+### Animation clip creation (Blender)
+
+Two actions were keyed in Blender on the MrDirty rig:
+
+| Clip | Frames (30 fps) | Moving joints | Notes |
+|---|---|---|---|
+| **Wave** | 0–66 (2.2 s) | 7: Chest, Head, Shoulder.R, UpperArm.R, LowerArm.R, Hand.R, UpperArm.L | Raise arm, three side-to-side waves, lower arm. One-shot |
+| **Clean** | 0–48 (1.6 s) | 8: Chest, Neck, Shoulder.R, UpperArm.R, LowerArm.R, Hand.R, UpperArm.L, LowerArm.L | Two circular window-wiping strokes per loop, in a braced stance (hips and legs held). Loops seamlessly |
+
+They are exported to `Assets/Characters/MrDirty/MrDirty_Animations.fbx`. The clip settings (loop time, root transforms baked into the pose) are set on the importer:
+
+![Clip import settings](Docs/screenshots/15_clip_import_settings.png)
+
+### Unity import with correct mapping
+
+`Assets/Characters/MrDirty/MrDirty_Rigged.fbx` is imported with **Animation Type: Humanoid** and **Create From This Model**. Unity's auto-mapping assigned every required bone. The optional **Chest** bone was mapped by hand, so the spine bends in two places. The avatar is valid.
+
+Materials and textures import correctly as **URP/Lit**: diffuse maps on the clothes, shoes, eyes, eyebrows and tongue, the normal map on the suit, and the skin colour on the body.
+
+The animation FBX uses **Copy From Other Avatar** (MrDirty's avatar). That is the standard Unity setup of one model file plus separate animation files. It was needed here because of the bind-pose problem described under [Problems solved](#problems-solved).
+
+### Retargeting existing animations
+
+The **Unity Starter Assets (Third Person Character Controller)** clips are authored for Unity's mannequin, not MrDirty. Because both rigs are Humanoid, Unity retargets them through the muscle space at runtime, with no changes to the clips:
+
+| Starter Assets clip | Used for |
+|---|---|
+| `Idle`, `Walk_N`, `Run_N` | Locomotion blend tree |
+| `JumpStart`, `InAir`, `JumpLand` | Jump states |
+
+| Idle | Walk | Run | Jump |
+|---|---|---|---|
+| ![](Docs/screenshots/01_idle.png) | ![](Docs/screenshots/02_walk_footstep_dust.png) | ![](Docs/screenshots/03_run.png) | ![](Docs/screenshots/04_jump.png) |
+
+## Deliverable 3: State machine, blend trees, meta channels and ragdoll
+
+Everything in this section is generated by `Assets/Editor/DemoBuilder.cs`, so it can be rebuilt and inspected.
+
+### Animation state machine
+
+`Assets/Animation/MrDirty.controller` has **6 states in 2 layers**. The parameters `Speed`, `MotionSpeed`, `Grounded`, `Jump` and `FreeFall` are set by the Starter Assets `ThirdPersonController`. `Gesturing` and `GestureBlend` are set by `GestureController`. `BubbleRate` is a meta channel (see below).
+
+**Base Layer** handles locomotion and jumping:
+
+![Base layer](Docs/screenshots/11_animator_base_layer.png)
+
+| From → To | Condition |
+|---|---|
+| Locomotion → JumpStart | `Jump` |
+| Locomotion → InAir | `FreeFall` (walked off a ledge) |
+| JumpStart → InAir | exit time 0.8 |
+| InAir → JumpLand | `Grounded` |
+| JumpLand → Locomotion | exit time 0.6 |
+
+**Gestures layer** is an override layer limited by an **upper-body avatar mask** (`Assets/Animation/UpperBody.mask`: head, arms, fingers). MrDirty can clean while he walks: the legs come from the base layer and the arms from this layer.
+
+![Gestures layer](Docs/screenshots/12_animator_gestures_layer.png)
+
+| From → To | Condition |
+|---|---|
+| No Gesture → Gesture | `Gesturing` true (0.25 s blend) |
+| Gesture → No Gesture | `Gesturing` false (0.3 s blend) |
+
+![Walking (base layer) while cleaning (gestures layer)](Docs/screenshots/06_walk_and_clean_layers.png)
+
+### Blend trees
+
+| Blend tree | Parameter | Children (threshold) | Clips from |
+|---|---|---|---|
+| **Locomotion** | `Speed` (m/s) | Idle (0) · Walk_N (2) · Run_N (5.335) | Retargeted Starter Assets |
+| **Gesture** | `GestureBlend` | Wave (0) · Clean (1) | **Blender (our own clips)** |
+
+The thresholds are the controller's real speeds (`MoveSpeed` 2, `SprintSpeed` 5.335), so the feet match the ground speed. `MotionSpeed` scales playback for analogue input.
+
+`GestureBlend` moves towards its target at 3 units/s rather than jumping. Pressing **E** while cleaning therefore visibly morphs the Clean motion into the Wave.
+
+| Locomotion | Gesture |
+|---|---|
+| ![](Docs/screenshots/13_blendtree_locomotion.png) | ![](Docs/screenshots/14_blendtree_gesture.png) |
+
+### Meta channels
+
+Meta channels are data stored on the animation clips that drive non-animation effects. The demo uses both kinds Unity offers: **animation events** and **animation curves**. All of them are authored on the clip import settings (`ModelImporterClipAnimation.events` / `.curves`).
+
+| Channel | Type | Clip (normalised time) | Effect |
+|---|---|---|---|
+| `OnFootstep` | Event | Walk_N, Run_N (Starter Assets) | Footstep sound **and** a dust puff at the lower foot |
+| `OnLand` | Event | JumpLand (Starter Assets) | Landing sound **and** a dust ring |
+| `OnWipe` | Event | Clean (0.25, 0.75), the turning points of each stroke | Squeak sound **and** a burst of soap bubbles |
+| `OnWave` | Event | Wave (0.27, 0.64), the swings of the wave | Chime sound **and** sparkles from the hand |
+| `BubbleRate` | **Curve** | Clean: 5 → 60 → 5 → 60 → 5 | Animator float of the same name drives the soap-bubble emission rate continuously |
+
+The event times were found by sampling the right hand's path in Blender. The hand is furthest out at frames 12 and 36 of the 48-frame Clean loop, which is 0.25 and 0.75 normalised.
+
+In a blend tree, every child clip fires its events, so `MetaChannelEffects` only reacts to the dominant clip (`animatorClipInfo.weight > 0.5`). This is the same rule the Starter Assets controller uses for its footstep sounds.
+
+| Footstep dust | Soap bubbles (curve plus events) | Wave sparkles |
+|---|---|---|
+| ![](Docs/screenshots/03_run.png) | ![](Docs/screenshots/05_clean_bubbles.png) | ![](Docs/screenshots/07_wave_sparkles.png) |
+
+### Ragdoll
+
+The ragdoll was built with **Unity's ragdoll builder** (the *GameObject → 3D Object → Ragdoll…* wizard), driven from the build script. It has 11 rigid bodies, 10 character joints, colliders on the *Ragdoll* layer, and a total mass of 70 kg.
+
+| State | Rigid bodies | Animator | CharacterController / movement |
+|---|---|---|---|
+| Animated | kinematic, following the bones | on | on |
+| Ragdoll | dynamic | off | off |
+
+**Transition caused by the user.** Left click throws a sponge from the camera. With a small aim assist, because the third-person camera looks past MrDirty's shoulder, the sponge flies at him. When it hits one of his bones, `RagdollController` switches to physics and applies an impulse to **that bone** at the contact point, along the sponge's direction. A hit to the head therefore knocks him backwards, and a hit to the legs sweeps them out from under him. **R** moves the character root under the fallen hips and hands control back to the Animator.
+
+| Sponge hits | Ragdoll | Back up (R) |
+|---|---|---|
+| ![](Docs/screenshots/08_sponge_hit.png) | ![](Docs/screenshots/09_ragdoll.png) | ![](Docs/screenshots/10_recovered.png) |
+
+## Scripts
+
+| File | Purpose |
+|---|---|
+| `Assets/Scripts/GestureController.cs` | E/F input → `Gesturing` and a smoothly moving `GestureBlend` |
+| `Assets/Scripts/MetaChannelEffects.cs` | Receives the animation events and the `BubbleRate` curve and plays particles and sound. The squeak and chime are synthesised in code |
+| `Assets/Scripts/RagdollController.cs` | Sponge throwing, the animation ↔ physics switch, impulse at the hit bone, and recovery |
+| `Assets/Scripts/DemoHUD.cs` | On-screen controls and crosshair |
+| `Assets/Editor/DemoBuilder.cs` | Builds the meta channels, animator controller, avatar mask, ragdoll, particle systems and scene |
+
+Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `StarterAssetsInputs` and Cinemachine camera. MrDirty's mesh and rig replace the mannequin inside the `PlayerArmature` rig.
+
+## Video clips
+
+<!-- Record these in Play mode and add the links below (GitHub accepts .mp4 drag-and-drop into README edits). -->
+
+| Clip | Shows |
+|---|---|
+| _video 1_ | Idle → walk → run → jump: the locomotion blend tree and footstep dust and sound |
+| _video 2_ | F to clean while standing and walking: the gestures layer, `BubbleRate` bubbles and squeaks. Then E while cleaning: the blend tree morphs Clean into Wave |
+| _video 3_ | Throwing sponges: hits on head, torso and legs, the ragdoll fall, R to get up |
+
+## Problems solved
+
+1. **Animation baked into the bind pose.** The first FBX export left MrDirty in a frame of the Clean animation, with his arm raised. Humanoid retargeting measures every clip against the model's default pose, so this would have bent every retargeted animation. The cause is that Blender's FBX exporter, when baking animation, writes the last evaluated animation frame as the default pose.
+
+   **Fix:** export the model **without animation, in a T-pose**. The arms are posed horizontally at export only; the A-pose rest and the skin bind are unchanged. The clips go in a separate FBX that copies the avatar.
+
+   ![Before: arm baked in from the Clean action](Docs/screenshots/00_broken_bind_pose.png)
+
+2. **Blend tree thresholds.** Unity's *Automate Thresholds* had spread Idle, Walk and Run across 0, 0.5 and 1. At a walking speed of 2 m/s that played the run clip. Switching it off restores 0, 2 and 5.335.
+
+3. **Ragdoll builder in Unity 6.** The ragdoll wizard's code moved to the `UnityEditor.PhysicsModule` assembly and is no longer a `ScriptableWizard`, so the build script creates it by reflection as a plain object.
+
+4. **Ragdoll and character controller.** The ragdoll colliders sit inside the `CharacterController` capsule and would collide with it and with its ground check. They live on their own *Ragdoll* layer, and collisions with the capsule are ignored.
+
+## References
+
+- MakeHuman. Open-source character generator. https://static.makehumancommunity.org/
+- Blender Foundation. *Blender* (rigging, weight painting, actions, FBX export). https://www.blender.org/
+- Unity Technologies. *Starter Assets: First Person + Third Person Character Controllers* (Asset Store, Unity Companion License): retargeted clips, footstep sounds, ThirdPersonController, playground scene.
+- Unity Manual: *Humanoid Avatars* and *Avatar Mapping*. https://docs.unity3d.com/Manual/AvatarCreationandSetup.html
+- Unity Manual: *Animator Controllers*, *Animation Layers* and *Avatar Masks*. https://docs.unity3d.com/Manual/AnimationLayers.html
+- Unity Manual: *Blend Trees*. https://docs.unity3d.com/Manual/class-BlendTree.html
+- Unity Manual: *Animation events on imported clips* and *Curves on imported clips*. https://docs.unity3d.com/Manual/class-AnimationClip.html
+- Unity Manual: *Ragdoll Wizard* and *Character Joints*. https://docs.unity3d.com/Manual/wizard-RagdollWizard.html
+- Unity Input System and Universal Render Pipeline package documentation.
+- Unity CLI and Pipeline package: used to drive the editor from the command line during development.
+- Claude Code (Anthropic): AI assistant used during development for scripting, editor automation and drafting this report.
