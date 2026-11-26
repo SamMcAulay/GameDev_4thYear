@@ -252,5 +252,3 @@ Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `St
 - Unity Manual: *Animation events on imported clips* and *Curves on imported clips*. https://docs.unity3d.com/Manual/class-AnimationClip.html
 - Unity Manual: *Ragdoll Wizard* and *Character Joints*. https://docs.unity3d.com/Manual/wizard-RagdollWizard.html
 - Unity Input System and Universal Render Pipeline package documentation.
-- Unity CLI and Pipeline package: used to drive the editor from the command line during development.
-- Claude Code (Anthropic): AI assistant used during development for scripting, editor automation and drafting this report.
