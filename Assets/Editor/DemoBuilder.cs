@@ -29,6 +29,7 @@ public static class DemoBuilder
     {
         System.IO.Directory.CreateDirectory(OutDir);
         SetupLayers();
+        SyncAvatarPose();
         AddMetaChannels();
         var controller = BuildController();
         BuildShowcaseScene(controller);
@@ -49,6 +50,31 @@ public static class DemoBuilder
         layers.GetArrayElementAtIndex(PlayerLayer).stringValue = "Player";
         layers.GetArrayElementAtIndex(RagdollLayer).stringValue = "Ragdoll";
         tagManager.ApplyModifiedProperties();
+    }
+
+    // Unity stores the avatar's reference T-pose in the import settings and keeps it when the FBX is
+    // re-exported, so after a new export from Blender the avatar would still use the old pose.
+    // Regenerate the avatar from scratch (Generic -> Humanoid re-runs Unity's auto-mapping on the
+    // FBX's current T-pose), then add the Chest mapping auto-mapping misses.
+    static void SyncAvatarPose()
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
+        importer.animationType = ModelImporterAnimationType.Generic;
+        importer.humanDescription = new HumanDescription();
+        importer.SaveAndReimport();
+        importer.animationType = ModelImporterAnimationType.Human;
+        importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+        importer.SaveAndReimport();
+        var description = importer.humanDescription;
+        if (!description.human.Any(h => h.humanName == "Chest"))
+        {
+            var chest = new HumanBone { humanName = "Chest", boneName = "Chest" };
+            chest.limit.useDefaultValues = true;
+            description.human = description.human.Append(chest).ToArray();
+            importer.humanDescription = description;
+            importer.SaveAndReimport();
+        }
+        AssetDatabase.ImportAsset(AnimPath, ImportAssetOptions.ForceUpdate); // copies this avatar
     }
 
     // Meta channels: animation events and a custom curve authored on the Blender clips' import settings.
