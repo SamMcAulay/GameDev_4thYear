@@ -233,11 +233,7 @@ Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `St
 
    **Fix** (`Blender/fix_waistband_weights.py`): the suit's vertices are split into shirt and trousers by the texture colour at their UVs and by their thigh weighting. The trouser faces completely hidden under the shirt are deleted, which is the same idea as MakeHuman's own delete groups. The trouser vertices left along the hem copy the skin weights of the nearest shirt vertex, so both layers move together.
 
-3. **Palms facing up while walking and running.** The retargeted clips held MrDirty's hands about a quarter turn off: palms forward and up instead of in towards the body. Unity's Humanoid assumes the T-pose has the palms facing down, but MakeHuman's hands are turned relative to the arm bones, so straightening the arms alone left them wrong. A side-by-side check against the Starter Assets mannequin, in the same animation frames, settled the direction.
-
-   **Fix:** `Blender/export_for_unity.py` twists the forearm and wrist +90° in the T-pose, half on the forearm and half on the wrist, the way a real forearm rotates. A first attempt that rolled the whole arm instead twisted the shoulders and crumpled the sleeves.
-
-   **Gotcha:** Unity stores the avatar's reference T-pose in the model's import settings and keeps it when the FBX is re-exported, so the corrected pose was silently ignored at first. `DemoBuilder` now regenerates the avatar (Generic → Humanoid, then re-adds the Chest mapping) on every build.
+3. **Avatar not updating after a re-export.** Unity stores the avatar's reference T-pose in the model's import settings and keeps it when the FBX is re-exported from Blender, so changes to the exported pose were silently ignored. `DemoBuilder` now regenerates the avatar on every build (Generic → Humanoid, then re-adds the Chest mapping).
 
 4. **Blend tree thresholds.** Unity's *Automate Thresholds* had spread Idle, Walk and Run across 0, 0.5 and 1. At a walking speed of 2 m/s that played the run clip. Switching it off restores 0, 2 and 5.335.
 
