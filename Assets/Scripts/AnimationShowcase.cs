@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Animator))]
 public class AnimationShowcase : MonoBehaviour
 {
-    const float WalkSpeed = 2f, RunSpeed = 5.335f, WaveLength = 2.2f;
+    const float WalkSpeed = 2f, RunSpeed = 5.335f;
     static readonly int SpeedId = Animator.StringToHash("Speed");
     static readonly int MotionSpeedId = Animator.StringToHash("MotionSpeed");
     static readonly int GroundedId = Animator.StringToHash("Grounded");
@@ -18,7 +18,7 @@ public class AnimationShowcase : MonoBehaviour
     Animator animator;
     RagdollController ragdoll;
     Rigidbody chest;
-    float speed, gestureBlend, playback = 1f, waveTimer, jumpTimer;
+    float speed, gestureBlend, playback = 1f, jumpTimer;
     bool holdGesture, airborne, paused;
     Vector3 homePosition;
     Quaternion homeRotation;
@@ -45,12 +45,12 @@ public class AnimationShowcase : MonoBehaviour
             if (k.digit3Key.wasPressedThisFrame) speed = RunSpeed;
             if (k.upArrowKey.isPressed) speed = Mathf.Min(RunSpeed, speed + 3f * dt);
             if (k.downArrowKey.isPressed) speed = Mathf.Max(0f, speed - 3f * dt);
-            if (k.leftArrowKey.isPressed) gestureBlend = Mathf.Max(0f, gestureBlend - dt);
-            if (k.rightArrowKey.isPressed) gestureBlend = Mathf.Min(1f, gestureBlend + dt);
+            if (k.leftArrowKey.isPressed) SetBlend(gestureBlend - dt);
+            if (k.rightArrowKey.isPressed) SetBlend(gestureBlend + dt);
             if (k.spaceKey.wasPressedThisFrame) Jump();
             if (k.gKey.wasPressedThisFrame) airborne = !airborne;
-            if (k.eKey.wasPressedThisFrame) Wave();
-            if (k.fKey.wasPressedThisFrame) ToggleHold();
+            if (k.eKey.wasPressedThisFrame) Gesture(0f);
+            if (k.fKey.wasPressedThisFrame) Gesture(1f);
             if (k.kKey.wasPressedThisFrame) KnockDown();
             if (k.rKey.wasPressedThisFrame) ResetCharacter();
             if (k.pKey.wasPressedThisFrame) paused = !paused;
@@ -65,33 +65,32 @@ public class AnimationShowcase : MonoBehaviour
 
         if (!animator.enabled) return; // ragdoll owns the bones
         float animDt = dt * (paused ? 0f : playback);
-        waveTimer -= animDt;
         jumpTimer -= animDt;
         animator.SetFloat(SpeedId, speed);
         animator.SetFloat(MotionSpeedId, 1f);
         animator.SetBool(JumpId, jumpTimer > 0f);
         animator.SetBool(GroundedId, !airborne);
         animator.SetBool(FreeFallId, airborne);
-        animator.SetBool(GesturingId, holdGesture || waveTimer > 0f);
+        animator.SetBool(GesturingId, holdGesture);
         animator.SetFloat(GestureBlendId, gestureBlend);
         animator.speed = paused ? 0f : playback;
     }
 
     void Jump() { if (!airborne) jumpTimer = 0.15f; }
 
-    void Wave()
+    // E / F switch the looping gesture layer on at the Wave (0) or Clean (1) end of its blend tree;
+    // pressing the same one again switches it off. The slider / arrows blend between the two.
+    void Gesture(float blend)
     {
-        holdGesture = false;
-        gestureBlend = 0f;
-        waveTimer = WaveLength;
-        if (animator.enabled) animator.CrossFade("Gesture", 0.2f, 1, 0f); // restart the wave from frame 0
+        if (holdGesture && gestureBlend == blend) { holdGesture = false; return; }
+        holdGesture = true;
+        gestureBlend = blend;
     }
 
-    void ToggleHold()
+    void SetBlend(float blend)
     {
-        holdGesture = !holdGesture;
-        waveTimer = 0f;
-        if (holdGesture) gestureBlend = 1f; // F starts on Clean; the slider then morphs towards Wave
+        holdGesture = true;
+        gestureBlend = Mathf.Clamp01(blend);
     }
 
     void KnockDown()
@@ -141,10 +140,12 @@ public class AnimationShowcase : MonoBehaviour
 
         GUILayout.Label("Gesture (Wave <-> Clean)");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("E Wave")) Wave();
-        if (GUILayout.Button(holdGesture ? "F Stop" : "F Clean")) ToggleHold();
+        if (GUILayout.Button("E Wave")) Gesture(0f);
+        if (GUILayout.Button("F Clean")) Gesture(1f);
+        if (GUILayout.Button("Stop")) holdGesture = false;
         GUILayout.EndHorizontal();
-        gestureBlend = GUILayout.HorizontalSlider(gestureBlend, 0f, 1f);
+        float blend = GUILayout.HorizontalSlider(gestureBlend, 0f, 1f);
+        if (blend != gestureBlend) SetBlend(blend);
 
         GUILayout.Label("Ragdoll (or click him)");
         GUILayout.BeginHorizontal();

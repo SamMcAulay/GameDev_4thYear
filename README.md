@@ -37,9 +37,8 @@ A front-facing studio stage with three-point lighting, in the style of old anima
 | 1 / 2 / 3, ↑ / ↓, slider | Locomotion blend tree: Idle / Walk / Run, or any `Speed` in between |
 | Space | Jump (JumpStart → InAir → JumpLand) |
 | G | Toggle airborne (holds the InAir state) |
-| E | Wave (Blender clip) |
-| F | Hold the gesture layer (starts on Clean, Blender clip) |
-| ← / →, slider | Gesture blend tree: morph between Wave and Clean |
+| E / F | Gesture layer on, at the Wave / Clean end of its blend tree (Blender clips, looping). Press again or **Stop** to turn it off |
+| ← / →, slider | Gesture blend tree: blend continuously between Wave and Clean |
 | K, or click the character | Ragdoll: knock down, or throw a sponge at the clicked point |
 | R | Reset to the centre of the stage |
 | P / . / slider, - / = | Pause / step one frame / playback speed |
@@ -88,7 +87,7 @@ Two actions were keyed in Blender on the MrDirty rig:
 
 | Clip | Frames (30 fps) | Moving joints | Notes |
 |---|---|---|---|
-| **Wave** | 0–66 (2.2 s) | 7: Chest, Head, Shoulder.R, UpperArm.R, LowerArm.R, Hand.R, UpperArm.L | Raise arm, three side-to-side waves, lower arm. One-shot |
+| **Wave** | 0–66 (2.2 s) | 7: Chest, Head, Shoulder.R, UpperArm.R, LowerArm.R, Hand.R, UpperArm.L | Raise arm, three side-to-side waves, lower arm. Loops (the playground plays it once) |
 | **Clean** | 0–48 (1.6 s) | 8: Chest, Neck, Shoulder.R, UpperArm.R, LowerArm.R, Hand.R, UpperArm.L, LowerArm.L | Two circular window-wiping strokes per loop, in a braced stance (hips and legs held). Loops seamlessly |
 
 They are exported to `Assets/Characters/MrDirty/MrDirty_Animations.fbx`. The clip settings (loop time, root transforms baked into the pose) are set on the importer:

@@ -85,6 +85,7 @@ public static class DemoBuilder
         var clips = importer.clipAnimations;
         foreach (var clip in clips)
         {
+            clip.loopTime = true; // both loop, so the Wave <-> Clean blend tree has two live motions to mix
             if (clip.name == "Wave")
                 clip.events = new[] { Event("OnWave", 0.27f), Event("OnWave", 0.64f) };
             if (clip.name == "Clean")
