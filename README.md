@@ -212,13 +212,19 @@ Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `St
 
 ## Video clips
 
-<!-- Record these in Play mode and add the links below (GitHub accepts .mp4 drag-and-drop into README edits). -->
+Recorded in the animation viewer at 30 fps. The panel on the left shows the blend-tree sliders moving. The GIFs are 15 fps previews with no sound; each links to a full-frame-rate MP4.
 
-| Clip | Shows |
-|---|---|
-| _video 1_ | Viewer: drag the Speed slider Idle → Walk → Run (blend tree), then jump, with footstep dust and sound |
-| _video 2_ | Viewer: F to clean while walking (two layers), `BubbleRate` bubbles and squeaks. Drag the gesture slider to morph Clean into Wave |
-| _video 3_ | Viewer or playground: click to throw sponges at the head, torso and legs, the ragdoll fall, R to get up |
+**1. Locomotion blend tree and jump** ([MP4](Docs/clips/locomotion.mp4)). `Speed` slides from Idle through Walk to Run and back down to Walk, then he jumps (JumpStart → InAir → JumpLand) and slows to Idle. The `OnFootstep` and `OnLand` events leave dust puffs.
+
+![Locomotion blend tree](Docs/clips/locomotion.gif)
+
+**2. Gesture layer and blend tree** ([MP4](Docs/clips/gestures.mp4)). He walks (base layer) while cleaning (upper-body gestures layer), with `BubbleRate`-driven bubbles. `GestureBlend` then slides from Clean (1) to Wave (0), where the `OnWave` sparkles appear, and back to Clean.
+
+![Gesture blend tree over walking](Docs/clips/gestures.gif)
+
+**3. Ragdoll** ([MP4](Docs/clips/ragdoll.mp4)). A sponge thrown at the head knocks him backwards; **R** stands him up. A second sponge aimed at the legs knocks him down again, then **R** again.
+
+![Sponge hits and ragdoll](Docs/clips/ragdoll.gif)
 
 ## Problems solved
 
@@ -239,6 +245,8 @@ Movement, camera and input reuse the Starter Assets `ThirdPersonController`, `St
 5. **Ragdoll builder in Unity 6.** The ragdoll wizard's code moved to the `UnityEditor.PhysicsModule` assembly and is no longer a `ScriptableWizard`, so the build script creates it by reflection as a plain object.
 
 6. **Ragdoll and character controller.** The ragdoll colliders sit inside the `CharacterController` capsule and would collide with it and with its ground check. They live on their own *Ragdoll* layer, and collisions with the capsule are ignored.
+
+7. **Invisible sphere around the viewer's stage.** In the viewer, sponges bounced off thin air in front of MrDirty. The stage disc is a Unity cylinder primitive, whose collider is a capsule. Scaled to 4 × 0.01 × 4, that capsule becomes a sphere of radius 2 m centred on the character. The disc is only visual, so the build script now removes its collider and the floor plane underneath does the physics.
 
 ## References
 

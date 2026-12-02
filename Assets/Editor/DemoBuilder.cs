@@ -275,6 +275,8 @@ public static class DemoBuilder
         var stage = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         stage.name = "Stage";
         stage.transform.localScale = new Vector3(4f, 0.01f, 4f); // 4 m disc, top at y = 0.01
+        // The cylinder's capsule collider scales to a 2 m sphere around MrDirty and blocks sponges; the floor is enough.
+        Object.DestroyImmediate(stage.GetComponent<Collider>());
         stage.GetComponent<Renderer>().sharedMaterial = LitMaterial("Stage", new Color(0.32f, 0.34f, 0.38f), 0.45f);
 
         var character = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath));
